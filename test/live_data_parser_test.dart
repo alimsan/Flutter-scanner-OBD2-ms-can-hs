@@ -1,0 +1,103 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forlims_obd/core/models/live_sensor.dart';
+import 'package:forlims_obd/core/protocol/live_data_parser.dart';
+
+void main() {
+  final defaults = LiveSensorSpec.defaultSpecs();
+  LiveSensorSpec specById(String id) =>
+      defaults.firstWhere((element) => element.id == id);
+
+  group('LiveDataParser', () {
+    test('membaca ECT dari OBD-II 01 05 dan UDS 22 F4 05', () {
+      final ect = specById('ect');
+
+      final obdReading = LiveDataParser.parseSensorResponse(
+        ect,
+        '01 05',
+        '7E8 03 41 05 80',
+      );
+      expect(obdReading.isSupported, isTrue);
+      expect(obdReading.value, 88.0);
+
+      final udsReading = LiveDataParser.parseSensorResponse(
+        ect,
+        '22 F4 05',
+        '7E8 04 62 F4 05 80',
+      );
+      expect(udsReading.isSupported, isTrue);
+      expect(udsReading.value, 88.0);
+    });
+
+    test('membaca OIT/EOT 1-byte (01 5C) dan 2-byte UDS (22 13 10)', () {
+      final oit = specById('oit');
+
+      final obdReading = LiveDataParser.parseSensorResponse(
+        oit,
+        '01 5C',
+        '7E8 03 41 5C 86',
+      );
+      expect(obdReading.isSupported, isTrue);
+      expect(obdReading.value, 94.0);
+
+      final udsReading = LiveDataParser.parseSensorResponse(
+        oit,
+        '22 13 10',
+        '7E8 05 62 13 10 34 58',
+      );
+      expect(udsReading.isSupported, isTrue);
+      expect(udsReading.value, 94.0);
+    });
+
+    test('membaca kecepatan roda ABS UDS 1-byte dan 2-byte', () {
+      final wsFl = specById('ws_fl');
+
+      final oneByte = LiveDataParser.parseSensorResponse(
+        wsFl,
+        '22 2B 07',
+        '768 04 62 2B 07 20',
+      );
+      expect(oneByte.isSupported, isTrue);
+      expect(oneByte.value, 32.0);
+
+      final twoBytes = LiveDataParser.parseSensorResponse(
+        wsFl,
+        '22 2B 07',
+        '768 05 62 2B 07 0C 80',
+      );
+      expect(twoBytes.isSupported, isTrue);
+      expect(twoBytes.value, 32.0);
+    });
+
+    test('membaca RPM dan tegangan aki AT RV', () {
+      final rpm = specById('rpm');
+      final rpmReading = LiveDataParser.parseSensorResponse(
+        rpm,
+        '01 0C',
+        '7E8 04 41 0C 0C D0',
+      );
+      expect(rpmReading.isSupported, isTrue);
+      expect(rpmReading.value, 820.0);
+
+      final batt = specById('batt');
+      final battReading = LiveDataParser.parseSensorResponse(
+        batt,
+        'AT RV',
+        '12.7V',
+      );
+      expect(battReading.isSupported, isTrue);
+      expect(battReading.value, 12.7);
+    });
+
+    test('menangani UDS Negative Response Code 7F 22 31 dengan aman', () {
+      final wsFl = specById('ws_fl');
+      final reading = LiveDataParser.parseSensorResponse(
+        wsFl,
+        '22 2B 07',
+        '768 03 7F 22 31',
+      );
+      expect(reading.isSupported, isFalse);
+      expect(reading.value, isNull);
+      expect(reading.note, contains('0x31'));
+    });
+  });
+}
