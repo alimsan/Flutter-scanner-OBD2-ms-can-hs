@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forlims_obd/core/models/ecu_module.dart';
 import 'package:forlims_obd/core/models/live_sensor.dart';
 import 'package:forlims_obd/core/protocol/live_data_parser.dart';
 
@@ -98,6 +99,48 @@ void main() {
       expect(reading.isSupported, isFalse);
       expect(reading.value, isNull);
       expect(reading.note, contains('0x31'));
+    });
+
+    test('membaca blok 4 roda ABS Toyota/Daihatsu Mode 21 03 (4x1-byte dan 4x2-byte)', () {
+      final toyotaSpecs =
+          LiveSensorSpec.specsForBrand(VehicleBrandPreset.toyotaDaihatsu);
+      LiveSensorSpec toyotaById(String id) =>
+          toyotaSpecs.firstWhere((e) => e.id == id);
+
+      const raw4x1 = '7B8 06 61 03 00 20 20 20';
+      expect(
+        LiveDataParser.parseSensorResponse(toyotaById('ws_fl'), '21 03', raw4x1)
+            .value,
+        0.0,
+      );
+      expect(
+        LiveDataParser.parseSensorResponse(toyotaById('ws_fr'), '21 03', raw4x1)
+            .value,
+        32.0,
+      );
+      expect(
+        LiveDataParser.parseSensorResponse(toyotaById('ws_rl'), '21 03', raw4x1)
+            .value,
+        32.0,
+      );
+      expect(
+        LiveDataParser.parseSensorResponse(toyotaById('ws_rr'), '21 03', raw4x1)
+            .value,
+        32.0,
+      );
+
+      // Multi-frame 4x2-byte (FL=0.0, FR=32.0, RL=32.0, RR=32.0)
+      const raw4x2 = '7B8 10 0A 61 03 00 00 0C 80\r7B8 21 0C 80 0C 80 00 00 00';
+      expect(
+        LiveDataParser.parseSensorResponse(toyotaById('ws_fl'), '21 03', raw4x2)
+            .value,
+        0.0,
+      );
+      expect(
+        LiveDataParser.parseSensorResponse(toyotaById('ws_rr'), '21 03', raw4x2)
+            .value,
+        32.0,
+      );
     });
   });
 }

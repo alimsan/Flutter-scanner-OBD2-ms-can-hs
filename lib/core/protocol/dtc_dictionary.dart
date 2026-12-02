@@ -26,6 +26,21 @@ class DtcDictionary {
     'C200B': 'Steering Shaft Torque Sensor #1 — Sensor Torsi Batang Kemudi #1',
     'C200C': 'Steering Shaft Torque Sensor #2 — Sensor Torsi Batang Kemudi #2',
 
+    // Toyota / Daihatsu (Avanza, Calya, Sigra, Agya, Ayla, Xenia)
+    'C0200': 'Right Front Wheel Speed Sensor — Sensor Kecepatan Roda Depan Kanan (Toyota/Daihatsu)',
+    'C0205': 'Left Front Wheel Speed Sensor — Sensor Kecepatan Roda Depan Kiri (Toyota/Daihatsu)',
+    'C0210': 'Right Rear Wheel Speed Sensor — Sensor Kecepatan Roda Belakang Kanan (Toyota/Daihatsu)',
+    'C0215': 'Left Rear Wheel Speed Sensor — Sensor Kecepatan Roda Belakang Kiri (Toyota/Daihatsu)',
+    'C1201': 'Engine Control System Malfunction — Lampu ABS/VSC Nyala Karena Ada Error Mesin',
+    'C1241': 'Low Battery Positive Voltage — Tegangan Aki Masuk ke ABS Terlalu Rendah',
+    'C1405': 'FR Speed Sensor Circuit Open/Short — Sirkuit Sensor Roda Depan Kanan Putus/Short',
+    'C1406': 'FL Speed Sensor Circuit Open/Short — Sirkuit Sensor Roda Depan Kiri Putus/Short',
+    'C1407': 'RR Speed Sensor Circuit Open/Short — Sirkuit Sensor Roda Belakang Kanan Putus/Short',
+    'C1408': 'RL Speed Sensor Circuit Open/Short — Sirkuit Sensor Roda Belakang Kiri Putus/Short',
+    'C1515': 'Torque Sensor Zero Point Calibration Undone — Kalibrasi Titik Nol EPS Belum Selesai',
+    'C1554': 'Power Supply Relay Failure — Gangguan Relay Catu Daya EPS',
+    'C1555': 'Motor Relay Welding Failure — Gangguan Relay Motor EPS',
+
     // Network / Module (Prioritas Blueprint)
     'U3000': 'Control Module — Kegagalan Internal Modul Kontrol (ECU/ABS/BCM/EPS)',
     'U3001': 'Control Module Improper Shutdown — Modul Mati Tidak Normal',
@@ -43,7 +58,10 @@ class DtcDictionary {
     'U0415': 'Invalid Data Received From ABS — Data Tidak Valid dari Modul ABS',
     'U0420': 'Invalid Data Received From EPS — Data Tidak Valid dari Modul EPS',
 
-    // Powertrain / Engine Umum
+    // Engine Dual VVT-i / Toyota & Daihatsu
+    'P0011': 'Camshaft Position "A" Timing Over-Advanced — OCV / VVT-i Macet Maju',
+    'P0012': 'Camshaft Position "A" Timing Over-Retarded — OCV / VVT-i Macet Mundur',
+    'P0016': 'Crankshaft-Camshaft Position Correlation — Sinkronisasi Timing CKP & CMP',
     'P0100': 'Mass or Volume Air Flow (MAF) Circuit — Gangguan Sensor MAF',
     'P0101': 'Mass or Volume Air Flow Range/Performance — Kinerja Sensor MAF',
     'P0102': 'Mass or Volume Air Flow Circuit Low — Tegangan Sensor MAF Rendah',
@@ -80,12 +98,16 @@ class DtcDictionary {
     'P0700': 'Transmission Control System (MIL Request) — Gangguan Sistem Transmisi',
     'P0715': 'Input/Turbine Speed Sensor "A" Circuit — Sensor Putaran Input Transmisi',
     'P0720': 'Output Speed Sensor Circuit — Sensor Putaran Output Transmisi',
+    'P1604': 'Startability Malfunction — Mesin Sulit Distarter (Toyota/Daihatsu)',
+    'P1605': 'Rough Idling — Putaran Langsam Tidak Stabil (Toyota/Daihatsu)',
 
-    // Body / BCM Umum
+    // Body / BCM / SRS Umum
     'B1000': 'ECU Malfunction — Kegagalan Modul Bodi (BCM)',
     'B10A2': 'Crash Input Signal — Sinyal Benturan / Airbag',
     'B1318': 'Battery Voltage Low — Tegangan Baterai Rendah pada Modul Bodi',
     'B1342': 'ECU Is Faulted — Kerusakan Internal Modul Kontrol',
+    'B1801': 'Driving Side Squib Circuit Open — Kabel Spiral / Airbag Pengemudi Putus',
+    'B1806': 'Passenger Squib Circuit Open — Sirkuit Airbag Penumpang Putus',
   };
 
   static const Map<String, String> _ftbDescriptions = {

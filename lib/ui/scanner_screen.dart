@@ -272,6 +272,7 @@ class ScannerScreen extends StatelessWidget {
                   children: [
                     Expanded(
                       child: DropdownButtonFormField<VehicleBrandPreset>(
+                        isExpanded: true,
                         initialValue: controller.selectedBrand,
                         decoration: const InputDecoration(
                           labelText: 'Preset CAN ID Merek Mobil',
@@ -282,7 +283,10 @@ class ScannerScreen extends StatelessWidget {
                             .map(
                               (preset) => DropdownMenuItem(
                                 value: preset,
-                                child: Text(preset.label),
+                                child: Text(
+                                  preset.label,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             )
                             .toList(),

@@ -84,14 +84,18 @@ class LiveDataParser {
         }
       }
 
-      // Cari header positif: [0x41, PID] atau [0x62, DID_HI, DID_LO]
+      // Cari header positif: [0x41, PID], [0x61, PID], atau [0x62, DID_HI, DID_LO]
       final payload = _extractPayloadAfterHeader(
         bytes,
         expectedPositiveSid,
         cmdBytes.sublist(1),
       );
       if (payload != null && payload.isNotEmpty) {
-        final value = _decodeFormula(spec.formula, payload);
+        final value = _decodeFormula(
+          spec,
+          sid,
+          payload,
+        );
         if (value != null) {
           return LiveSensorReading(
             spec: spec,
@@ -149,16 +153,19 @@ class LiveDataParser {
     return null;
   }
 
-  static double? _decodeFormula(LiveFormulaType formula, List<int> payload) {
+  static double? _decodeFormula(
+    LiveSensorSpec spec,
+    int requestSid,
+    List<int> payload,
+  ) {
     if (payload.isEmpty) return null;
     final a = payload[0];
     final b = payload.length >= 2 ? payload[1] : 0;
 
-    switch (formula) {
+    switch (spec.formula) {
       case LiveFormulaType.tempOffset40:
         if (payload.length >= 2) {
-          // Banyak PID suhu UDS 2-byte memakai skala ((A*256)+B)/100 - 40
-          // atau ((A*256)+B)/10 - 40. Nilai valid coolant/oli berada di -40..200°C.
+          // Banyak PID suhu UDS 2-byte memakai skala ((A*256)+B)/100 - 40.
           final div100 = (((a << 8) | b) / 100.0) - 40.0;
           if (div100 >= -40 && div100 <= 215) return div100;
         }
@@ -169,6 +176,19 @@ class LiveDataParser {
       case LiveFormulaType.speedByte:
         return a.toDouble();
       case LiveFormulaType.wheelSpeedUds:
+        final slot = spec.wheelSlotIndex;
+        if (requestSid == 0x21 && slot != null) {
+          // Format Toyota/Daihatsu ABS Mode 21: 4x2-byte (8+ byte) atau 4x1-byte (4+ byte).
+          if (payload.length >= 8 && (slot * 2 + 1) < payload.length) {
+            final hi = payload[slot * 2];
+            final lo = payload[slot * 2 + 1];
+            return ((hi << 8) | lo) / 100.0;
+          }
+          if (slot < payload.length) {
+            return payload[slot].toDouble();
+          }
+          return null;
+        }
         if (payload.length >= 2) {
           return ((a << 8) | b) / 100.0;
         }

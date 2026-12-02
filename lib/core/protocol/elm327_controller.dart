@@ -295,6 +295,56 @@ class Elm327Controller {
         );
       }
 
+      // Fallback KWP2000-over-CAN untuk Toyota / Daihatsu (18 00 FF 00 -> 13 80).
+      addInfoLog(
+        'Mencoba fallback KWP2000 (18 00 FF 00 / 13 80) pada ${module.txHeader}...',
+      );
+      final kwp18Raw = await sendCommand(
+        '18 00 FF 00',
+        timeout: const Duration(seconds: 8),
+      );
+      lastRaw = kwp18Raw;
+      final nrc18 = DtcParser.extractUdsNegativeResponseCode(
+        kwp18Raw,
+        serviceId: 0x18,
+      );
+      if (nrc18 == null && DtcParser.hasPositiveSid(kwp18Raw, 0x58)) {
+        final dtcs = DtcParser.parseKwp18Response(
+          kwp18Raw,
+          moduleName: module.name,
+        );
+        return ModuleScanOutcome(
+          module: module,
+          dtcs: dtcs,
+          rawResponse: kwp18Raw,
+          succeeded: true,
+        );
+      }
+      if (nrc18 != null) lastNrc = nrc18;
+
+      final kwp13Raw = await sendCommand(
+        '13 80',
+        timeout: const Duration(seconds: 8),
+      );
+      lastRaw = kwp13Raw;
+      final nrc13 = DtcParser.extractUdsNegativeResponseCode(
+        kwp13Raw,
+        serviceId: 0x13,
+      );
+      if (nrc13 == null && DtcParser.hasPositiveSid(kwp13Raw, 0x53)) {
+        final dtcs = DtcParser.parseKwp13Response(
+          kwp13Raw,
+          moduleName: module.name,
+        );
+        return ModuleScanOutcome(
+          module: module,
+          dtcs: dtcs,
+          rawResponse: kwp13Raw,
+          succeeded: true,
+        );
+      }
+      if (nrc13 != null) lastNrc = nrc13;
+
       final note = lastNrc != null
           ? 'Modul menolak permintaan UDS (NRC 0x$lastNrc). Coba nonaktifkan AT CRA atau gunakan terminal manual.'
           : 'NO DATA dari ${module.name} (${module.txHeader}). Cek saklar fisik ${module.busType.label}, coba matikan filter AT CRA, atau sesuaikan CAN ID merek mobil.';
@@ -319,14 +369,17 @@ class Elm327Controller {
   Future<ModuleScanOutcome> _scanObd2Module(EcuModule module) async {
     Future<({List<DtcResult> dtcs, String raw, bool failed})> queryHeader(
       String txHeader,
-      String? rxHeader,
-    ) async {
-      if (rxHeader != null && rxHeader.isNotEmpty) {
-        await sendCommand('AT CRA $rxHeader');
-      } else {
-        await sendCommand('AT CRA');
+      String? rxHeader, {
+      bool isKLine = false,
+    }) async {
+      if (!isKLine) {
+        if (rxHeader != null && rxHeader.isNotEmpty) {
+          await sendCommand('AT CRA $rxHeader');
+        } else {
+          await sendCommand('AT CRA');
+        }
+        await sendCommand('AT SH $txHeader');
       }
-      await sendCommand('AT SH $txHeader');
 
       final storedRaw = await sendCommand(
         '03',
@@ -368,6 +421,19 @@ class Elm327Controller {
     }
 
     try {
+      if (module.busType == CanBusType.kwpFast) {
+        final attempt = await queryHeader(module.txHeader, null, isKLine: true);
+        return ModuleScanOutcome(
+          module: module,
+          dtcs: attempt.dtcs,
+          rawResponse: attempt.raw,
+          succeeded: !attempt.failed,
+          diagnosticNote: attempt.failed
+              ? 'ECU KWP2000 tidak merespons. Pastikan kunci kontak IG-ON dan protokol KWP2000 (AT SP 5) cocok dengan kendaraan.'
+              : null,
+        );
+      }
+
       var attempt = await queryHeader(module.txHeader, null);
 
       // Fallback otomatis dari broadcast 7DF ke fisik PCM 7E0 bila NO DATA.
@@ -388,23 +454,28 @@ class Elm327Controller {
             : null,
       );
     } finally {
-      try {
-        await sendCommand('AT CRA');
-      } catch (_) {}
+      if (module.busType != CanBusType.kwpFast) {
+        try {
+          await sendCommand('AT CRA');
+        } catch (_) {}
+      }
       resetHeaderCache();
     }
   }
 
-  /// Menghapus DTC pada modul (`04` untuk OBD-II, `14 FF FF FF` untuk UDS).
+  /// Menghapus DTC pada modul (`04` untuk OBD-II, `14 FF FF FF` -> `14 FF 00` -> `14` untuk UDS/KWP).
   Future<String> clearModuleDtcs(EcuModule module) async {
     resetHeaderCache();
     addInfoLog('Menghapus DTC pada ${module.name} (${module.txHeader})...');
-    await sendCommand('AT SH ${module.txHeader}');
     if (module.protocol == DiagnosticProtocol.obd2) {
-      await sendCommand('AT CRA');
+      if (module.busType != CanBusType.kwpFast) {
+        await sendCommand('AT SH ${module.txHeader}');
+        await sendCommand('AT CRA');
+      }
       return sendCommand('04', timeout: const Duration(seconds: 7));
     }
 
+    await sendCommand('AT SH ${module.txHeader}');
     if (module.useRxFilter &&
         module.rxHeader != null &&
         module.rxHeader!.trim().isNotEmpty) {
@@ -414,10 +485,23 @@ class Elm327Controller {
     }
 
     try {
-      return await sendCommand(
-        '14 FF FF FF',
-        timeout: const Duration(seconds: 7),
-      );
+      const clearCommands = ['14 FF FF FF', '14 FF 00', '14'];
+      String lastResp = '';
+      for (final cmd in clearCommands) {
+        final resp = await sendCommand(
+          cmd,
+          timeout: const Duration(seconds: 7),
+        );
+        lastResp = resp;
+        final nrc = DtcParser.extractUdsNegativeResponseCode(
+          resp,
+          serviceId: 0x14,
+        );
+        if (nrc == null && !DtcParser.isNoDataOrError(resp)) {
+          return resp;
+        }
+      }
+      return lastResp;
     } finally {
       try {
         await sendCommand('AT CRA');

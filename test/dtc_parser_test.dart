@@ -93,4 +93,27 @@ void main() {
       expect(dtcs[1].sourceCanId, '7E9');
     });
   });
+
+  group('DtcParser KWP2000-over-CAN (Toyota / Daihatsu)', () {
+    test('membaca respons Service 0x18 (58 <count> [B1 B2 Status])', () {
+      const raw = '7B8 10 08 58 02 42 05 09 52\r7B8 21 01 08 00 00 00 00 00';
+      final dtcs = DtcParser.parseKwp18Response(raw, moduleName: 'ABS Toyota');
+
+      expect(dtcs, hasLength(2));
+      expect(dtcs[0].code, 'C0205');
+      expect(dtcs[0].statusByte, 0x09);
+      expect(dtcs[0].sourceCanId, '7B8');
+      expect(dtcs[1].code, 'C1201');
+      expect(dtcs[1].statusByte, 0x08);
+    });
+
+    test('membaca respons Service 0x13 (53 <count> [B1 B2])', () {
+      const raw = '7B8 06 53 02 42 00 42 05';
+      final dtcs = DtcParser.parseKwp13Response(raw, moduleName: 'ABS Daihatsu');
+
+      expect(dtcs, hasLength(2));
+      expect(dtcs[0].code, 'C0200');
+      expect(dtcs[1].code, 'C0205');
+    });
+  });
 }

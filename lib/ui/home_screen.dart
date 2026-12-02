@@ -189,8 +189,8 @@ class HomeScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'HS-CAN untuk Mesin (7E0), Transmisi (7E1), ABS (760), EPS (730). '
-                  'MS-CAN untuk BCM (726), IPC/Speedometer (720), Audio (727).',
+                  'HS-CAN (500k) untuk mayoritas mobil 2015+ (Toyota/Daihatsu CAN & Ford/Mazda Engine, ABS 7B0/760). '
+                  'MS-CAN (125k) untuk Ford/Mazda BCM/IPC. KWP2000 (AT SP 5) untuk unit transisi K-Line.',
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
@@ -199,12 +199,17 @@ class HomeScreen extends StatelessWidget {
                     ButtonSegment<CanBusType>(
                       value: CanBusType.hsCan,
                       icon: Icon(Icons.speed),
-                      label: Text('HS-CAN (500k)'),
+                      label: Text('HS-CAN'),
                     ),
                     ButtonSegment<CanBusType>(
                       value: CanBusType.msCan,
                       icon: Icon(Icons.tune),
-                      label: Text('MS-CAN (125k)'),
+                      label: Text('MS-CAN'),
+                    ),
+                    ButtonSegment<CanBusType>(
+                      value: CanBusType.kwpFast,
+                      icon: Icon(Icons.cable),
+                      label: Text('KWP2000'),
                     ),
                   ],
                   selected: {controller.activeBus},

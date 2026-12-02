@@ -25,11 +25,14 @@ class _RawTerminalScreenState extends State<RawTerminalScreen> {
     'AT S1',
     'AT SP 6',
     'AT SP B',
+    'AT SP 5',
     'AT SH 760',
-    'AT CRA 768',
+    'AT SH 7B0',
     'AT CRA',
     '19 02 FF',
-    '19 02 8F',
+    '18 00 FF 00',
+    '13 80',
+    '21 03',
     '03',
   ];
 

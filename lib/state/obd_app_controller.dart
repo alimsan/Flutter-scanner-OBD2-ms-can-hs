@@ -249,6 +249,7 @@ class ObdAppController extends ChangeNotifier {
   }
 
   void setBrandPreset(VehicleBrandPreset preset) {
+    stopLivePolling();
     _selectedBrand = preset;
     final presets = EcuModule.presetsForBrand(preset);
     final customModules = _modules.where((m) => m.isCustom).toList();
@@ -257,21 +258,8 @@ class ObdAppController extends ChangeNotifier {
       ...customModules,
     ];
 
-    // Sesuaikan header ABS sensor 4 roda mengikuti preset merek yang dipilih.
-    final absModule = presets.firstWhere(
-      (m) => m.shortName.toUpperCase().contains('ABS'),
-      orElse: () => presets.first,
-    );
-    _liveSpecs = _liveSpecs.map((spec) {
-      if (spec.category == LiveSensorCategory.wheels) {
-        return spec.copyWith(
-          txHeader: absModule.txHeader,
-          rxHeader: absModule.rxHeader,
-          clearRxHeader: absModule.rxHeader == null,
-        );
-      }
-      return spec;
-    }).toList();
+    _liveSpecs = LiveSensorSpec.specsForBrand(preset);
+    _liveReadings.clear();
     _resolvedLiveCommand.clear();
     notifyListeners();
   }
@@ -483,6 +471,10 @@ class ObdAppController extends ChangeNotifier {
 
   Future<void> _readLiveCycle() async {
     final specs = List<LiveSensorSpec>.from(filteredLiveSpecs);
+    // Cache respons dalam satu siklus agar block PID yang sama (misal Toyota 7B0 Mode 21 03)
+    // cukup dikirim 1 kali untuk keempat sensor roda.
+    final cycleCache = <String, String>{};
+
     for (final spec in specs) {
       if (!isConnected) break;
 
@@ -494,12 +486,16 @@ class ObdAppController extends ChangeNotifier {
       LiveSensorReading? finalReading;
       for (final cmd in candidates) {
         if (!isConnected) break;
-        final raw = await _elmController.readRawPid(
-          txHeader: spec.txHeader,
-          rxHeader: spec.rxHeader,
-          command: cmd,
-          timeout: const Duration(seconds: 3),
-        );
+        final cacheKey = '${spec.txHeader}|${spec.rxHeader ?? ''}|$cmd';
+        final raw = cycleCache[cacheKey] ??
+            await _elmController.readRawPid(
+              txHeader: spec.txHeader,
+              rxHeader: spec.rxHeader,
+              command: cmd,
+              timeout: const Duration(seconds: 3),
+            );
+        cycleCache[cacheKey] = raw;
+
         final parsed = LiveDataParser.parseSensorResponse(spec, cmd, raw);
         finalReading = parsed;
         if (parsed.isSupported) {

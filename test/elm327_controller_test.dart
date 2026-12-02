@@ -140,5 +140,44 @@ void main() {
       await elm.dispose();
       await mock.dispose();
     });
+
+    test('fallback Toyota/Daihatsu ABS 7B0 ke KWP2000 18 00 FF 00 dan Clear 14 FF 00', () async {
+      final conn = _ScriptedObdConnection((cmd) {
+        if (cmd == '19 02 FF' || cmd == '19 02 8F' || cmd == '19 02 09') {
+          return '7B8 03 7F 19 11\r\r>';
+        }
+        if (cmd == '18 00 FF 00') {
+          return '7B8 05 58 01 42 05 09\r\r>';
+        }
+        if (cmd == '14 FF FF FF') {
+          return '7B8 03 7F 14 13\r\r>';
+        }
+        if (cmd == '14 FF 00') {
+          return '7B8 01 54\r\r>';
+        }
+        return 'OK\r\r>';
+      });
+      final elm = Elm327Controller(conn);
+      final toyotaAbs =
+          EcuModule.presetsForBrand(VehicleBrandPreset.toyotaDaihatsu)
+              .firstWhere((m) => m.shortName == 'ABS');
+
+      final outcome = await elm.scanModule(toyotaAbs);
+      expect(outcome.succeeded, isTrue);
+      expect(outcome.dtcs.map((d) => d.code), ['C0205']);
+
+      final clearResp = await elm.clearModuleDtcs(toyotaAbs);
+      expect(clearResp, contains('54'));
+      expect(conn.sentCommands, containsAllInOrder([
+        'AT SH 7B0',
+        'AT CRA 7B8',
+        '14 FF FF FF',
+        '14 FF 00',
+        'AT CRA',
+      ]));
+
+      await elm.dispose();
+      await conn.dispose();
+    });
   });
 }

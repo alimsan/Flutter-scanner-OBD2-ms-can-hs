@@ -276,12 +276,17 @@ class DtcParser {
   }
 
   static bool _looksLikeDiagnosticSid(int byte) {
-    return byte == 0x43 ||
+    return byte == 0x41 ||
+        byte == 0x43 ||
         byte == 0x47 ||
         byte == 0x4A ||
         byte == 0x44 ||
+        byte == 0x53 ||
         byte == 0x54 ||
+        byte == 0x58 ||
         byte == 0x59 ||
+        byte == 0x61 ||
+        byte == 0x62 ||
         byte == 0x7F;
   }
 
@@ -426,6 +431,126 @@ class DtcParser {
             sourceCanId: canId,
             protocol: DiagnosticProtocol.uds,
             rawHex: '${_hex(b1)} ${_hex(b2)} $ftb ${_hex(b4)}',
+          ),
+        );
+      }
+    }
+
+    return results;
+  }
+
+  /// Mengecek apakah respons berisi positive Service ID tertentu (misal `0x58` atau `0x53`).
+  static bool hasPositiveSid(String rawResponse, int positiveSid) {
+    if (isNoDataOrError(rawResponse)) return false;
+    final frames = reassembleCanFrames(rawResponse);
+    for (final bytes in frames.values) {
+      if (bytes.contains(positiveSid)) return true;
+    }
+    return false;
+  }
+
+  /// Parsing respons KWP2000-over-CAN Service `0x18` (`58 <count> [B1 B2 Status]...`).
+  static List<DtcResult> parseKwp18Response(
+    String rawResponse, {
+    required String moduleName,
+  }) {
+    if (isNoDataOrError(rawResponse)) return const [];
+
+    final frames = reassembleCanFrames(rawResponse);
+    final results = <DtcResult>[];
+    final seen = <String>{};
+
+    for (final entry in frames.entries) {
+      final canId = entry.key == 'DEFAULT' ? null : entry.key;
+      final bytes = entry.value;
+      final sidIndex = bytes.indexOf(0x58);
+      if (sidIndex == -1 || sidIndex + 1 >= bytes.length) continue;
+
+      final afterSid = bytes.sublist(sidIndex + 1);
+      if (afterSid.isEmpty) continue;
+      if (afterSid.length == 1 && afterSid[0] == 0) continue;
+
+      var dataStart = 0;
+      final countCandidate = afterSid[0];
+      if (afterSid.length - 1 == countCandidate * 3 ||
+          ((afterSid.length - 1) % 3 == 0 && countCandidate <= 30)) {
+        dataStart = 1;
+      }
+
+      for (var i = dataStart; i + 2 < afterSid.length; i += 3) {
+        final b1 = afterSid[i];
+        final b2 = afterSid[i + 1];
+        final status = afterSid[i + 2];
+        if (b1 == 0x00 && b2 == 0x00) continue;
+
+        final code = decodeDtcBytes(b1, b2);
+        final key = '${canId ?? ''}_$code';
+        if (!seen.add(key)) continue;
+
+        results.add(
+          DtcResult(
+            code: code,
+            statusByte: status,
+            statusFlags: DtcStatusFlags.fromByte(status),
+            description: DtcDictionary.describeCode(code),
+            moduleName: moduleName,
+            sourceCanId: canId,
+            protocol: DiagnosticProtocol.uds,
+            rawHex: '${_hex(b1)} ${_hex(b2)} ${_hex(status)}',
+          ),
+        );
+      }
+    }
+
+    return results;
+  }
+
+  /// Parsing respons KWP2000-over-CAN Service `0x13` (`53 <count> [B1 B2]...`).
+  static List<DtcResult> parseKwp13Response(
+    String rawResponse, {
+    required String moduleName,
+  }) {
+    if (isNoDataOrError(rawResponse)) return const [];
+
+    final frames = reassembleCanFrames(rawResponse);
+    final results = <DtcResult>[];
+    final seen = <String>{};
+
+    for (final entry in frames.entries) {
+      final canId = entry.key == 'DEFAULT' ? null : entry.key;
+      final bytes = entry.value;
+      final sidIndex = bytes.indexOf(0x53);
+      if (sidIndex == -1 || sidIndex + 1 >= bytes.length) continue;
+
+      final afterSid = bytes.sublist(sidIndex + 1);
+      if (afterSid.isEmpty) continue;
+      if (afterSid.length == 1 && afterSid[0] == 0) continue;
+
+      var dataStart = 0;
+      final countCandidate = afterSid[0];
+      if (afterSid.length - 1 == countCandidate * 2 ||
+          (afterSid.length.isOdd && countCandidate <= 20)) {
+        dataStart = 1;
+      }
+
+      for (var i = dataStart; i + 1 < afterSid.length; i += 2) {
+        final b1 = afterSid[i];
+        final b2 = afterSid[i + 1];
+        if (b1 == 0x00 && b2 == 0x00) continue;
+
+        final code = decodeDtcBytes(b1, b2);
+        final key = '${canId ?? ''}_$code';
+        if (!seen.add(key)) continue;
+
+        results.add(
+          DtcResult(
+            code: code,
+            description: DtcDictionary.describeCode(code),
+            moduleName: moduleName,
+            sourceCanId: canId,
+            protocol: DiagnosticProtocol.uds,
+            obdStatusLabel: 'Stored (KWP)',
+            rawHex: '${_hex(b1)} ${_hex(b2)}',
           ),
         );
       }

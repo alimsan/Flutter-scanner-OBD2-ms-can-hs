@@ -1,3 +1,5 @@
+import 'ecu_module.dart';
+
 /// Kategori sensor realtime di layar Live Data.
 enum LiveSensorCategory {
   engine,
@@ -11,7 +13,7 @@ enum LiveSensorFilter {
   wheels,
 }
 
-/// Rumus konversi payload hex dari respons OBD-II (`41`) atau UDS (`62`).
+/// Rumus konversi payload hex dari respons OBD-II (`41`), KWP (`61`), atau UDS (`62`).
 enum LiveFormulaType {
   tempOffset40,
   rpm,
@@ -33,6 +35,7 @@ class LiveSensorSpec {
     required this.formula,
     this.rxHeader,
     this.wheelPosition,
+    this.wheelSlotIndex,
     this.warnHigh,
   });
 
@@ -46,6 +49,7 @@ class LiveSensorSpec {
   final LiveSensorCategory category;
   final LiveFormulaType formula;
   final String? wheelPosition;
+  final int? wheelSlotIndex;
   final double? warnHigh;
 
   LiveSensorSpec copyWith({
@@ -60,6 +64,7 @@ class LiveSensorSpec {
     LiveSensorCategory? category,
     LiveFormulaType? formula,
     String? wheelPosition,
+    int? wheelSlotIndex,
     double? warnHigh,
   }) {
     return LiveSensorSpec(
@@ -73,14 +78,26 @@ class LiveSensorSpec {
       category: category ?? this.category,
       formula: formula ?? this.formula,
       wheelPosition: wheelPosition ?? this.wheelPosition,
+      wheelSlotIndex: wheelSlotIndex ?? this.wheelSlotIndex,
       warnHigh: warnHigh ?? this.warnHigh,
     );
   }
 
-  /// Preset sensor Mesin (ECT, OIT/EOT, RPM, VSS, Aki) dan 4 Sensor Roda ABS (`760`).
-  static List<LiveSensorSpec> defaultSpecs() {
-    return const [
-      LiveSensorSpec(
+  /// Preset default (Ford/Mazda).
+  static List<LiveSensorSpec> defaultSpecs() =>
+      specsForBrand(VehicleBrandPreset.fordMazda);
+
+  /// Preset sensor Mesin & 4 Sensor Roda ABS menyesuaikan merek kendaraan.
+  static List<LiveSensorSpec> specsForBrand(VehicleBrandPreset preset) {
+    final isToyotaDaihatsu = preset == VehicleBrandPreset.toyotaDaihatsu;
+    final presets = EcuModule.presetsForBrand(preset);
+    final absModule = presets.firstWhere(
+      (m) => m.shortName.toUpperCase().contains('ABS'),
+      orElse: () => presets.first,
+    );
+
+    final engineSpecs = <LiveSensorSpec>[
+      const LiveSensorSpec(
         id: 'ect',
         name: 'ECT (Suhu Coolant Mesin)',
         shortName: 'ECT',
@@ -99,12 +116,14 @@ class LiveSensorSpec {
         unit: '°C',
         txHeader: '7E0',
         rxHeader: '7E8',
-        commands: ['01 5C', '22 F4 5C', '22 13 10'],
+        commands: isToyotaDaihatsu
+            ? const ['01 5C', '21 82', '22 F4 5C']
+            : const ['01 5C', '22 F4 5C', '22 13 10'],
         category: LiveSensorCategory.engine,
         formula: LiveFormulaType.tempOffset40,
         warnHigh: 120,
       ),
-      LiveSensorSpec(
+      const LiveSensorSpec(
         id: 'rpm',
         name: 'Putaran Mesin (RPM)',
         shortName: 'RPM',
@@ -115,7 +134,7 @@ class LiveSensorSpec {
         category: LiveSensorCategory.engine,
         formula: LiveFormulaType.rpm,
       ),
-      LiveSensorSpec(
+      const LiveSensorSpec(
         id: 'vss',
         name: 'Kecepatan Kendaraan (VSS)',
         shortName: 'VSS',
@@ -126,7 +145,7 @@ class LiveSensorSpec {
         category: LiveSensorCategory.engine,
         formula: LiveFormulaType.speedByte,
       ),
-      LiveSensorSpec(
+      const LiveSensorSpec(
         id: 'batt',
         name: 'Tegangan Aki (Adapter)',
         shortName: 'Aki',
@@ -137,14 +156,76 @@ class LiveSensorSpec {
         category: LiveSensorCategory.engine,
         formula: LiveFormulaType.voltage,
       ),
+    ];
+
+    if (isToyotaDaihatsu) {
+      return [
+        ...engineSpecs,
+        LiveSensorSpec(
+          id: 'ws_fl',
+          name: 'Roda Depan Kiri (FL)',
+          shortName: 'FL',
+          unit: 'km/h',
+          txHeader: absModule.txHeader,
+          rxHeader: absModule.rxHeader,
+          commands: const ['21 03', '21 01'],
+          category: LiveSensorCategory.wheels,
+          formula: LiveFormulaType.wheelSpeedUds,
+          wheelPosition: 'FL',
+          wheelSlotIndex: 0,
+        ),
+        LiveSensorSpec(
+          id: 'ws_fr',
+          name: 'Roda Depan Kanan (FR)',
+          shortName: 'FR',
+          unit: 'km/h',
+          txHeader: absModule.txHeader,
+          rxHeader: absModule.rxHeader,
+          commands: const ['21 03', '21 01'],
+          category: LiveSensorCategory.wheels,
+          formula: LiveFormulaType.wheelSpeedUds,
+          wheelPosition: 'FR',
+          wheelSlotIndex: 1,
+        ),
+        LiveSensorSpec(
+          id: 'ws_rl',
+          name: 'Roda Belakang Kiri (RL)',
+          shortName: 'RL',
+          unit: 'km/h',
+          txHeader: absModule.txHeader,
+          rxHeader: absModule.rxHeader,
+          commands: const ['21 03', '21 01'],
+          category: LiveSensorCategory.wheels,
+          formula: LiveFormulaType.wheelSpeedUds,
+          wheelPosition: 'RL',
+          wheelSlotIndex: 2,
+        ),
+        LiveSensorSpec(
+          id: 'ws_rr',
+          name: 'Roda Belakang Kanan (RR)',
+          shortName: 'RR',
+          unit: 'km/h',
+          txHeader: absModule.txHeader,
+          rxHeader: absModule.rxHeader,
+          commands: const ['21 03', '21 01'],
+          category: LiveSensorCategory.wheels,
+          formula: LiveFormulaType.wheelSpeedUds,
+          wheelPosition: 'RR',
+          wheelSlotIndex: 3,
+        ),
+      ];
+    }
+
+    return [
+      ...engineSpecs,
       LiveSensorSpec(
         id: 'ws_fl',
         name: 'Roda Depan Kiri (FL)',
         shortName: 'FL',
         unit: 'km/h',
-        txHeader: '760',
-        rxHeader: '768',
-        commands: ['22 2B 07', '22 2B 00'],
+        txHeader: absModule.txHeader,
+        rxHeader: absModule.rxHeader,
+        commands: const ['22 2B 07', '22 2B 00'],
         category: LiveSensorCategory.wheels,
         formula: LiveFormulaType.wheelSpeedUds,
         wheelPosition: 'FL',
@@ -154,9 +235,9 @@ class LiveSensorSpec {
         name: 'Roda Depan Kanan (FR)',
         shortName: 'FR',
         unit: 'km/h',
-        txHeader: '760',
-        rxHeader: '768',
-        commands: ['22 2B 06', '22 2B 01'],
+        txHeader: absModule.txHeader,
+        rxHeader: absModule.rxHeader,
+        commands: const ['22 2B 06', '22 2B 01'],
         category: LiveSensorCategory.wheels,
         formula: LiveFormulaType.wheelSpeedUds,
         wheelPosition: 'FR',
@@ -166,9 +247,9 @@ class LiveSensorSpec {
         name: 'Roda Belakang Kiri (RL)',
         shortName: 'RL',
         unit: 'km/h',
-        txHeader: '760',
-        rxHeader: '768',
-        commands: ['22 2B 09', '22 2B 02'],
+        txHeader: absModule.txHeader,
+        rxHeader: absModule.rxHeader,
+        commands: const ['22 2B 09', '22 2B 02'],
         category: LiveSensorCategory.wheels,
         formula: LiveFormulaType.wheelSpeedUds,
         wheelPosition: 'RL',
@@ -178,9 +259,9 @@ class LiveSensorSpec {
         name: 'Roda Belakang Kanan (RR)',
         shortName: 'RR',
         unit: 'km/h',
-        txHeader: '760',
-        rxHeader: '768',
-        commands: ['22 2B 08', '22 2B 03'],
+        txHeader: absModule.txHeader,
+        rxHeader: absModule.rxHeader,
+        commands: const ['22 2B 08', '22 2B 03'],
         category: LiveSensorCategory.wheels,
         formula: LiveFormulaType.wheelSpeedUds,
         wheelPosition: 'RR',

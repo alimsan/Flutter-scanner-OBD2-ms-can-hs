@@ -9,6 +9,11 @@ enum CanBusType {
     label: 'MS-CAN',
     baudrateLabel: '125 kbps (Pin 3 & 11)',
     protocolCommand: 'AT SP B',
+  ),
+  kwpFast(
+    label: 'KWP2000',
+    baudrateLabel: 'K-Line Fast Init (Pin 7)',
+    protocolCommand: 'AT SP 5',
   );
 
   const CanBusType({
@@ -35,7 +40,7 @@ enum DiagnosticProtocol {
 /// Preset merek kendaraan untuk alamat CAN ID modul diagnostik.
 enum VehicleBrandPreset {
   fordMazda('Ford / Mazda'),
-  toyotaLexus('Toyota / Lexus'),
+  toyotaDaihatsu('Toyota / Daihatsu (Avanza, Calya, Sigra, Agya, Ayla, Xenia)'),
   honda('Honda'),
   mitsubishi('Mitsubishi');
 
@@ -184,38 +189,88 @@ class EcuModule {
             brandPreset: VehicleBrandPreset.fordMazda,
           ),
         ];
-      case VehicleBrandPreset.toyotaLexus:
+      case VehicleBrandPreset.toyotaDaihatsu:
         return const [
           EcuModule(
-            id: 'tl_engine_obd',
-            name: 'Engine / ECM (OBD-II)',
+            id: 'td_engine_obd',
+            name: 'Engine / EFI (OBD-II CAN)',
             shortName: 'Engine',
             txHeader: '7DF',
             rxHeader: '7E8',
             useRxFilter: false,
             busType: CanBusType.hsCan,
             protocol: DiagnosticProtocol.obd2,
-            brandPreset: VehicleBrandPreset.toyotaLexus,
+            brandPreset: VehicleBrandPreset.toyotaDaihatsu,
           ),
           EcuModule(
-            id: 'tl_abs',
-            name: 'ABS / VSC / TRAC',
+            id: 'td_engine_uds',
+            name: 'Engine / EFI (UDS / KWP)',
+            shortName: 'EFI UDS',
+            txHeader: '7E0',
+            rxHeader: '7E8',
+            busType: CanBusType.hsCan,
+            protocol: DiagnosticProtocol.uds,
+            brandPreset: VehicleBrandPreset.toyotaDaihatsu,
+          ),
+          EcuModule(
+            id: 'td_tcm',
+            name: 'A/T / CVT Transmisi',
+            shortName: 'AT/CVT',
+            txHeader: '7E1',
+            rxHeader: '7E9',
+            busType: CanBusType.hsCan,
+            protocol: DiagnosticProtocol.uds,
+            brandPreset: VehicleBrandPreset.toyotaDaihatsu,
+          ),
+          EcuModule(
+            id: 'td_abs',
+            name: 'ABS / VSC Module',
             shortName: 'ABS',
             txHeader: '7B0',
             rxHeader: '7B8',
             busType: CanBusType.hsCan,
             protocol: DiagnosticProtocol.uds,
-            brandPreset: VehicleBrandPreset.toyotaLexus,
+            brandPreset: VehicleBrandPreset.toyotaDaihatsu,
           ),
           EcuModule(
-            id: 'tl_eps',
+            id: 'td_eps',
             name: 'EPS / Power Steering',
             shortName: 'EPS',
             txHeader: '7A1',
             rxHeader: '7A9',
             busType: CanBusType.hsCan,
             protocol: DiagnosticProtocol.uds,
-            brandPreset: VehicleBrandPreset.toyotaLexus,
+            brandPreset: VehicleBrandPreset.toyotaDaihatsu,
+          ),
+          EcuModule(
+            id: 'td_srs',
+            name: 'SRS / Airbag',
+            shortName: 'Airbag',
+            txHeader: '780',
+            rxHeader: '788',
+            busType: CanBusType.hsCan,
+            protocol: DiagnosticProtocol.uds,
+            brandPreset: VehicleBrandPreset.toyotaDaihatsu,
+          ),
+          EcuModule(
+            id: 'td_ipc',
+            name: 'Combination Meter / Speedo',
+            shortName: 'Meter',
+            txHeader: '7C0',
+            rxHeader: '7C8',
+            busType: CanBusType.hsCan,
+            protocol: DiagnosticProtocol.uds,
+            brandPreset: VehicleBrandPreset.toyotaDaihatsu,
+          ),
+          EcuModule(
+            id: 'td_engine_kwp',
+            name: 'Engine / EFI (KWP2000 K-Line)',
+            shortName: 'Engine KWP',
+            txHeader: '7DF',
+            useRxFilter: false,
+            busType: CanBusType.kwpFast,
+            protocol: DiagnosticProtocol.obd2,
+            brandPreset: VehicleBrandPreset.toyotaDaihatsu,
           ),
         ];
       case VehicleBrandPreset.honda:
