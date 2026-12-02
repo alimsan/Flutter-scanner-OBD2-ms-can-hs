@@ -187,6 +187,32 @@ class MockObdConnection implements ObdConnectionInterface {
       if (_protocol != '6') return 'NO DATA\r\r>';
       return '${_formatFrame('7E8 03 41 0D 20')}\r\r>'; // 32 km/h
     }
+    if (cmd == '01 11' || cmd == '0111') {
+      if (_protocol != '6') return 'NO DATA\r\r>';
+      return '${_formatFrame('7E8 03 41 11 26')}\r\r>'; // ~14.9%
+    }
+    if (cmd == '22 F4 11' || cmd == '22F411') {
+      if (_protocol != '6') return 'NO DATA\r\r>';
+      return '${_formatFrame('7E8 04 62 F4 11 26')}\r\r>';
+    }
+    if (cmd == '10 03' || cmd == '1003') {
+      if (_txHeader == '7E0' && _protocol == '6') {
+        return '${_formatFrame('7E8 02 50 03')}\r\r>';
+      }
+      return 'NO DATA\r\r>';
+    }
+    if (cmd == '11 01' || cmd == '1101') {
+      if (_txHeader == '7E0' && _protocol == '6') {
+        return '${_formatFrame('7E8 02 51 01')}\r\r>';
+      }
+      return 'NO DATA\r\r>';
+    }
+    if (cmd == '11 03' || cmd == '1103') {
+      if (_txHeader == '7E0' && _protocol == '6') {
+        return '${_formatFrame('7E8 02 51 03')}\r\r>';
+      }
+      return 'NO DATA\r\r>';
+    }
 
     // Simulasi 4 sensor kecepatan roda ABS (760): FL drop ke 0 km/h sesuai C0031.
     if (_txHeader == '760' && _protocol == '6') {
@@ -205,6 +231,10 @@ class MockObdConnection implements ObdConnectionInterface {
     }
 
     if (cmd == '14 FF FF FF') {
+      if (_txHeader == '7E0' && _protocol == '6') {
+        _engineCleared = true;
+        return '${_formatFrame('7E8 01 54')}\r\r>';
+      }
       if (_txHeader == '760' && _protocol == '6') {
         _absCleared = true;
         return '${_formatFrame('768 01 54')}\r\r>';

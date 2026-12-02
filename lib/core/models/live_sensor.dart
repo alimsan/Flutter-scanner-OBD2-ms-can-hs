@@ -18,6 +18,7 @@ enum LiveFormulaType {
   tempOffset40,
   rpm,
   speedByte,
+  percentByte,
   wheelSpeedUds,
   voltage,
 }
@@ -133,6 +134,17 @@ class LiveSensorSpec {
         commands: ['01 0C'],
         category: LiveSensorCategory.engine,
         formula: LiveFormulaType.rpm,
+      ),
+      const LiveSensorSpec(
+        id: 'tps',
+        name: 'TPS (Posisi Throttle)',
+        shortName: 'TPS',
+        unit: '%',
+        txHeader: '7E0',
+        rxHeader: '7E8',
+        commands: ['01 11', '22 F4 11'],
+        category: LiveSensorCategory.engine,
+        formula: LiveFormulaType.percentByte,
       ),
       const LiveSensorSpec(
         id: 'vss',
@@ -297,7 +309,8 @@ class LiveSensorReading {
       return v.round().toString();
     }
     if (spec.formula == LiveFormulaType.voltage ||
-        spec.formula == LiveFormulaType.wheelSpeedUds) {
+        spec.formula == LiveFormulaType.wheelSpeedUds ||
+        spec.formula == LiveFormulaType.percentByte) {
       return v.toStringAsFixed(1);
     }
     return v.round().toString();

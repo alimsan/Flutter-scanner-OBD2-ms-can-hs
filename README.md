@@ -20,9 +20,11 @@ Mayoritas aplikasi scanner OBD-II generik hanya mengirim Mode `03` ke alamat bro
   - **Toyota / Daihatsu 2015+ (Avanza, Calya, Sigra, Agya, Ayla, Xenia):** CAN 11-bit (`AT SP 6`) untuk Engine (`7E0`), A/T-CVT (`7E1`), ABS/VSC (`7B0`), EPS (`7A1`), SRS Airbag (`780`), Meter (`7C0`), plus jalur **KWP2000 K-Line (`AT SP 5`)** untuk unit transisi 2015–2016.
   - Preset tambahan **Honda** & **Mitsubishi**, serta editor TX/RX header (`AT SH` / `AT CRA`) dan modul custom.
 - **Live Data Telemetry**
-  - Polling realtime **ECT** (`01 05` / `22 F4 05`), **OIT/EOT** (`01 5C` / `22 F4 5C` / `21 82` / `22 13 10`), **RPM** (`01 0C`), **VSS** (`01 0D`), dan tegangan aki adapter (`AT RV`).
+  - Polling realtime **ECT** (`01 05` / `22 F4 05`), **OIT/EOT** (`01 5C` / `22 F4 5C` / `21 82` / `22 13 10`), **TPS** (`01 11`), **RPM** (`01 0C`), **VSS** (`01 0D`), dan tegangan aki adapter (`AT RV`).
   - **Grid 4 Sensor Kecepatan Roda ABS (`FL`, `FR`, `RL`, `RR`):** membaca header `760` (`22 2B 06`–`09`) untuk Ford/Mazda atau blok `7B0` (`21 03` / `21 01` — 1x query per siklus untuk keempat roda) untuk Toyota/Daihatsu, lengkap dengan penanda otomatis **Anomali / Drop** jika salah satu roda tertinggal `>= 5 km/h`.
   - Caching TX/RX header aktif serta PID tiap sensor bisa diedit langsung dari UI.
+- **Service Wizard: Guided Throttle Body & Idle Relearn (Ford / Mazda & Sejenisnya)**
+  - Panduan langkah demi langkah ramah awam lengkap dengan opsi **Matik / Powershift** vs **Manual**, countdown timer otomatis per tahap, monitor live `TPS` / `ECT` / `RPM` / `Aki`, serta tombol **Reset PCM (`7E0`)** (`14 FF FF FF` / `04` → `10 03` → `11 01` / `11 03`).
 - **Raw Terminal & Simulator Bawaan**
   - Antrean perintah serial yang menunggu prompt `>` secara ketat agar tabrakan frame tidak terjadi.
   - Konsol manual AT/UDS dengan *quick-command chips*, **Copy All Logs**, generator **Laporan Field Testing**, dan export `.txt`.
@@ -122,6 +124,7 @@ lib/
     ├── home_screen.dart
     ├── scanner_screen.dart
     ├── live_data_screen.dart
+    ├── service_screen.dart
     └── raw_terminal_screen.dart
 test/
 ├── dtc_parser_test.dart

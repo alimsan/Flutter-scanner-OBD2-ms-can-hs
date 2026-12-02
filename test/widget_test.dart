@@ -5,9 +5,9 @@ import 'package:forlims_obd/main.dart';
 import 'package:forlims_obd/state/obd_app_controller.dart';
 
 void main() {
-  testWidgets('Menampilkan 4 tab utama, scan DTC, dan Live Data simulasi', (
-    WidgetTester tester,
-  ) async {
+  testWidgets(
+      'Menampilkan 5 tab utama, scan DTC, Live Data, dan Service Throttle Relearn',
+      (WidgetTester tester) async {
     final controller = ObdAppController(
       initialConnection: MockObdConnection(),
     );
@@ -16,7 +16,8 @@ void main() {
 
     expect(find.text('Koneksi'), findsOneWidget);
     expect(find.text('Scanner'), findsOneWidget);
-    expect(find.text('Live Data'), findsOneWidget);
+    expect(find.text('Live'), findsOneWidget);
+    expect(find.text('Service'), findsOneWidget);
     expect(find.text('Terminal'), findsOneWidget);
 
     await tester.runAsync(() async {
@@ -45,7 +46,7 @@ void main() {
     expect(find.text('C0031'), findsOneWidget);
     expect(find.text('U3000:49'), findsOneWidget);
 
-    await tester.tap(find.text('Live Data'));
+    await tester.tap(find.text('Live'));
     await tester.pumpAndSettle();
 
     await tester.runAsync(() async {
@@ -58,6 +59,20 @@ void main() {
     expect(controller.liveReadings['ws_fl']?.value, 0.0);
     expect(controller.liveReadings['ws_fr']?.value, 32.0);
     expect(find.text('Anomali / Drop'), findsOneWidget);
+
+    await tester.tap(find.text('Service'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Throttle Body & Idle Relearn'), findsOneWidget);
+
+    await tester.runAsync(() async {
+      await controller.pollServiceSensorsOnce();
+      final resetResult = await controller.runPcmThrottleReset();
+      expect(resetResult?.ecuResetSucceeded, isTrue);
+    });
+    await tester.pumpAndSettle();
+
+    expect(controller.liveReadings['tps']?.value, closeTo(14.9, 0.1));
 
     controller.dispose();
   });

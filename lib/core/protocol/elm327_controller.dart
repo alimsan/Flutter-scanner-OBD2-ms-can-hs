@@ -25,6 +25,23 @@ class ModuleScanOutcome {
   final String? negativeResponseCode;
 }
 
+/// Hasil eksekusi reset PCM (7E0) untuk membantu proses Throttle Body Relearn.
+class PcmResetResult {
+  const PcmResetResult({
+    required this.clearedAdaptations,
+    required this.extendedSessionOpened,
+    required this.ecuResetSucceeded,
+    required this.summaryMessage,
+    this.resetMethod,
+  });
+
+  final bool clearedAdaptations;
+  final bool extendedSessionOpened;
+  final bool ecuResetSucceeded;
+  final String? resetMethod;
+  final String summaryMessage;
+}
+
 /// Controller antrean perintah AT & UDS untuk adapter ELM327.
 /// Menjamin hanya satu perintah yang aktif pada satu waktu dan menunggu prompt `>`.
 class Elm327Controller {
@@ -506,6 +523,98 @@ class Elm327Controller {
       try {
         await sendCommand('AT CRA');
       } catch (_) {}
+    }
+  }
+
+  /// Menjalankan Clear Adaptasi dasar (14 FF FF FF / 04) + UDS ECU Reset (11 01 -> 11 03)
+  /// pada PCM 7E0 sebelum melakukan siklus Throttle Body & Idle Relearn.
+  Future<PcmResetResult> resetPcmForThrottleRelearn({
+    String txHeader = '7E0',
+    String rxHeader = '7E8',
+  }) async {
+    resetHeaderCache();
+    addInfoLog('Memulai Reset PCM ($txHeader) untuk Throttle Body Relearn...');
+    await sendCommand('AT SH $txHeader');
+    await sendCommand('AT CRA $rxHeader');
+
+    var cleared = false;
+    var extendedSession = false;
+    var ecuResetOk = false;
+    String? resetMethod;
+
+    try {
+      // 1. Clear DTC & adaptasi dasar (UDS 14 FF FF FF, fallback ke OBD-II 04).
+      final clearUds = await sendCommand(
+        '14 FF FF FF',
+        timeout: const Duration(seconds: 6),
+      );
+      if (DtcParser.hasPositiveSid(clearUds, 0x54)) {
+        cleared = true;
+      } else {
+        final clearObd = await sendCommand(
+          '04',
+          timeout: const Duration(seconds: 6),
+        );
+        if (DtcParser.hasPositiveSid(clearObd, 0x44)) {
+          cleared = true;
+        }
+      }
+
+      // 2. Buka Extended Diagnostic Session (10 03).
+      final sessResp = await sendCommand(
+        '10 03',
+        timeout: const Duration(seconds: 5),
+      );
+      if (DtcParser.hasPositiveSid(sessResp, 0x50)) {
+        extendedSession = true;
+      }
+
+      // 3. Coba Hard Reset (11 01), fallback ke Soft Reset (11 03).
+      final hardResp = await sendCommand(
+        '11 01',
+        timeout: const Duration(seconds: 6),
+      );
+      if (DtcParser.hasPositiveSid(hardResp, 0x51)) {
+        ecuResetOk = true;
+        resetMethod = 'Hard Reset (11 01)';
+      } else {
+        final softResp = await sendCommand(
+          '11 03',
+          timeout: const Duration(seconds: 6),
+        );
+        if (DtcParser.hasPositiveSid(softResp, 0x51)) {
+          ecuResetOk = true;
+          resetMethod = 'Soft Reset (11 03)';
+        }
+      }
+
+      final String summary;
+      if (ecuResetOk && cleared) {
+        summary =
+            'Reset PCM berhasil ($resetMethod) dan adaptasi dasar dibersihkan. Lanjutkan tunggu timer kalibrasi throttle.';
+      } else if (ecuResetOk) {
+        summary =
+            'PCM berhasil di-reboot ($resetMethod). Lanjutkan ke tahap kalibrasi berikutnya.';
+      } else if (cleared) {
+        summary =
+            'Clear adaptasi dasar berhasil, namun ECU membatasi perintah ECU Reset (11 xx). Tetap aman lanjut ke siklus kalibrasi manual.';
+      } else {
+        summary =
+            'PCM ($txHeader) tidak merespons reset digital. Pastikan kunci IG-ON (mesin MATI) & saklar HS-CAN, atau lanjutkan siklus kalibrasi manual.';
+      }
+
+      return PcmResetResult(
+        clearedAdaptations: cleared,
+        extendedSessionOpened: extendedSession,
+        ecuResetSucceeded: ecuResetOk,
+        resetMethod: resetMethod,
+        summaryMessage: summary,
+      );
+    } finally {
+      try {
+        await sendCommand('AT CRA');
+      } catch (_) {}
+      resetHeaderCache();
     }
   }
 

@@ -47,6 +47,7 @@ class ObdAppController extends ChangeNotifier {
   final Map<String, String> _resolvedLiveCommand = {};
   bool _isLivePolling = false;
   LiveSensorFilter _liveFilter = LiveSensorFilter.all;
+  PcmResetResult? _lastPcmResetResult;
 
   ObdConnectionInterface get connection => _connection;
   Elm327Controller get elm => _elmController;
@@ -72,6 +73,11 @@ class ObdAppController extends ChangeNotifier {
       Map.unmodifiable(_liveReadings);
   bool get isLivePolling => _isLivePolling;
   LiveSensorFilter get liveFilter => _liveFilter;
+  PcmResetResult? get lastPcmResetResult => _lastPcmResetResult;
+
+  List<LiveSensorSpec> get serviceMonitorSpecs => _liveSpecs
+      .where((s) => const {'tps', 'ect', 'rpm', 'batt'}.contains(s.id))
+      .toList();
 
   List<LiveSensorSpec> get filteredLiveSpecs {
     switch (_liveFilter) {
@@ -397,6 +403,24 @@ class ObdAppController extends ChangeNotifier {
 
   /// Membaca semua sensor pada filter aktif satu kali.
   Future<void> pollLiveOnce() async {
+    await _runSinglePoll(
+      filteredLiveSpecs,
+      busyMessage: 'Membaca sensor realtime...',
+    );
+  }
+
+  /// Membaca 4 sensor penting Throttle Relearn (TPS, ECT, RPM, Aki) satu kali.
+  Future<void> pollServiceSensorsOnce() async {
+    await _runSinglePoll(
+      serviceMonitorSpecs,
+      busyMessage: 'Membaca TPS, ECT, RPM & Aki...',
+    );
+  }
+
+  Future<void> _runSinglePoll(
+    List<LiveSensorSpec> specs, {
+    required String busyMessage,
+  }) async {
     if (!isConnected) {
       _lastError = 'Adapter belum terhubung.';
       notifyListeners();
@@ -410,9 +434,9 @@ class ObdAppController extends ChangeNotifier {
       await _elmController.selectCanBus(CanBusType.hsCan);
     }
 
-    _setBusy(true, 'Membaca sensor realtime...');
+    _setBusy(true, busyMessage);
     try {
-      await _readLiveCycle();
+      await _readLiveCycle(overrideSpecs: specs);
     } catch (e) {
       _lastError = e.toString();
     } finally {
@@ -426,6 +450,17 @@ class ObdAppController extends ChangeNotifier {
 
   /// Memulai polling realtime berkelanjutan sampai pengguna menekan Stop atau putus koneksi.
   Future<void> startLivePolling() async {
+    await _runPollingLoop(() => filteredLiveSpecs);
+  }
+
+  /// Memulai polling realtime khusus sensor Relearn (TPS, ECT, RPM, Aki).
+  Future<void> startServiceMonitorPolling() async {
+    await _runPollingLoop(() => serviceMonitorSpecs);
+  }
+
+  Future<void> _runPollingLoop(
+    List<LiveSensorSpec> Function() specsProvider,
+  ) async {
     if (!isConnected) {
       _lastError = 'Adapter belum terhubung.';
       notifyListeners();
@@ -444,7 +479,7 @@ class ObdAppController extends ChangeNotifier {
       }
 
       while (_isLivePolling && isConnected) {
-        await _readLiveCycle();
+        await _readLiveCycle(overrideSpecs: specsProvider());
         if (!_isLivePolling || !isConnected) break;
         await Future<void>.delayed(const Duration(milliseconds: 150));
       }
@@ -463,14 +498,41 @@ class ObdAppController extends ChangeNotifier {
     }
   }
 
+  /// Menjalankan Reset PCM (7E0) untuk membantu kalibrasi ulang Throttle Body.
+  Future<PcmResetResult?> runPcmThrottleReset() async {
+    stopLivePolling();
+    if (!isConnected) {
+      _lastError = 'Adapter belum terhubung.';
+      notifyListeners();
+      return null;
+    }
+
+    _lastError = null;
+    _setBusy(true, 'Menjalankan Reset PCM (7E0) untuk Throttle Relearn...');
+    try {
+      if (_activeBus != CanBusType.hsCan) {
+        _activeBus = CanBusType.hsCan;
+        await _elmController.selectCanBus(CanBusType.hsCan);
+      }
+      final result = await _elmController.resetPcmForThrottleRelearn();
+      _lastPcmResetResult = result;
+      return result;
+    } catch (e) {
+      _lastError = e.toString();
+      return null;
+    } finally {
+      _setBusy(false);
+    }
+  }
+
   void stopLivePolling() {
     if (!_isLivePolling) return;
     _isLivePolling = false;
     notifyListeners();
   }
 
-  Future<void> _readLiveCycle() async {
-    final specs = List<LiveSensorSpec>.from(filteredLiveSpecs);
+  Future<void> _readLiveCycle({List<LiveSensorSpec>? overrideSpecs}) async {
+    final specs = List<LiveSensorSpec>.from(overrideSpecs ?? filteredLiveSpecs);
     // Cache respons dalam satu siklus agar block PID yang sama (misal Toyota 7B0 Mode 21 03)
     // cukup dikirim 1 kali untuk keempat sensor roda.
     final cycleCache = <String, String>{};

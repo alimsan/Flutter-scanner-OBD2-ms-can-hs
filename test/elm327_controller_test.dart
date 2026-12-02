@@ -179,5 +179,37 @@ void main() {
       await elm.dispose();
       await conn.dispose();
     });
+
+    test('resetPcmForThrottleRelearn menjalankan UDS 14/10 03/11 01 dan fallback ke 11 03', () async {
+      final connHard = _ScriptedObdConnection((cmd) {
+        if (cmd == '14 FF FF FF') return '7E8 01 54\r\r>';
+        if (cmd == '10 03') return '7E8 02 50 03\r\r>';
+        if (cmd == '11 01') return '7E8 02 51 01\r\r>';
+        return 'OK\r\r>';
+      });
+      final elmHard = Elm327Controller(connHard);
+      final hardResult = await elmHard.resetPcmForThrottleRelearn();
+      expect(hardResult.clearedAdaptations, isTrue);
+      expect(hardResult.extendedSessionOpened, isTrue);
+      expect(hardResult.ecuResetSucceeded, isTrue);
+      expect(hardResult.resetMethod, contains('11 01'));
+      await elmHard.dispose();
+      await connHard.dispose();
+
+      final connSoft = _ScriptedObdConnection((cmd) {
+        if (cmd == '14 FF FF FF') return '7E8 01 54\r\r>';
+        if (cmd == '10 03') return '7E8 02 50 03\r\r>';
+        if (cmd == '11 01') return '7E8 03 7F 11 12\r\r>';
+        if (cmd == '11 03') return '7E8 02 51 03\r\r>';
+        return 'OK\r\r>';
+      });
+      final elmSoft = Elm327Controller(connSoft);
+      final softResult = await elmSoft.resetPcmForThrottleRelearn();
+      expect(softResult.ecuResetSucceeded, isTrue);
+      expect(softResult.resetMethod, contains('11 03'));
+      expect(connSoft.sentCommands, containsAllInOrder(['11 01', '11 03']));
+      await elmSoft.dispose();
+      await connSoft.dispose();
+    });
   });
 }

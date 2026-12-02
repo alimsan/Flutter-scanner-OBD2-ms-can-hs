@@ -87,6 +87,15 @@ void main() {
       );
       expect(battReading.isSupported, isTrue);
       expect(battReading.value, 12.7);
+
+      final tps = specById('tps');
+      final tpsReading = LiveDataParser.parseSensorResponse(
+        tps,
+        '01 11',
+        '7E8 03 41 11 26',
+      );
+      expect(tpsReading.isSupported, isTrue);
+      expect(tpsReading.value, closeTo(14.9, 0.1));
     });
 
     test('menangani UDS Negative Response Code 7F 22 31 dengan aman', () {

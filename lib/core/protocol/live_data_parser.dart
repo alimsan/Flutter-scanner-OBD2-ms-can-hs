@@ -175,6 +175,8 @@ class LiveDataParser {
         return ((a << 8) | b) / 4.0;
       case LiveFormulaType.speedByte:
         return a.toDouble();
+      case LiveFormulaType.percentByte:
+        return (a * 100.0) / 255.0;
       case LiveFormulaType.wheelSpeedUds:
         final slot = spec.wheelSlotIndex;
         if (requestSid == 0x21 && slot != null) {

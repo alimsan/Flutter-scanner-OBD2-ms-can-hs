@@ -6,8 +6,9 @@ import 'home_screen.dart';
 import 'live_data_screen.dart';
 import 'raw_terminal_screen.dart';
 import 'scanner_screen.dart';
+import 'service_screen.dart';
 
-/// Kerangka navigasi utama 4 tab: Koneksi, Scanner, Live Data, dan Raw Terminal.
+/// Kerangka navigasi utama 5 tab: Koneksi, Scanner, Live, Service, dan Terminal.
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.controller});
 
@@ -110,6 +111,7 @@ class _AppShellState extends State<AppShell> {
               ),
               ScannerScreen(controller: ctrl),
               LiveDataScreen(controller: ctrl),
+              ServiceScreen(controller: ctrl),
               RawTerminalScreen(controller: ctrl),
             ],
           ),
@@ -132,7 +134,12 @@ class _AppShellState extends State<AppShell> {
               NavigationDestination(
                 icon: Icon(Icons.speed_outlined),
                 selectedIcon: Icon(Icons.speed),
-                label: 'Live Data',
+                label: 'Live',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.build_circle_outlined),
+                selectedIcon: Icon(Icons.build_circle),
+                label: 'Service',
               ),
               NavigationDestination(
                 icon: Icon(Icons.terminal_outlined),
