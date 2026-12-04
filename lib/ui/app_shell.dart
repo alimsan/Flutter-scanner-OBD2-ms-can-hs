@@ -95,7 +95,7 @@ class _AppShellState extends State<AppShell> {
                 ),
               ),
             ],
-            bottom: (ctrl.isBusy || ctrl.isLivePolling)
+            bottom: ctrl.isBusy
                 ? const PreferredSize(
                     preferredSize: Size.fromHeight(3),
                     child: LinearProgressIndicator(minHeight: 3),

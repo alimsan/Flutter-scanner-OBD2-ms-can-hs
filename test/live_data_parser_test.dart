@@ -47,23 +47,32 @@ void main() {
       );
       expect(udsReading.isSupported, isTrue);
       expect(udsReading.value, 94.0);
+
+      final fordOitReading = LiveDataParser.parseSensorResponse(
+        oit,
+        '22 03 F3',
+        '7E8 04 62 03 F3 86',
+      );
+      expect(fordOitReading.isSupported, isTrue);
+      expect(fordOitReading.value, 94.0);
     });
 
     test('membaca kecepatan roda ABS UDS 1-byte dan 2-byte', () {
       final wsFl = specById('ws_fl');
+      expect(wsFl.commands.first, '22 2B 06');
 
       final oneByte = LiveDataParser.parseSensorResponse(
         wsFl,
-        '22 2B 07',
-        '768 04 62 2B 07 20',
+        '22 2B 06',
+        '768 04 62 2B 06 20',
       );
       expect(oneByte.isSupported, isTrue);
       expect(oneByte.value, 32.0);
 
       final twoBytes = LiveDataParser.parseSensorResponse(
         wsFl,
-        '22 2B 07',
-        '768 05 62 2B 07 0C 80',
+        '22 2B 06',
+        '768 05 62 2B 06 0C 80',
       );
       expect(twoBytes.isSupported, isTrue);
       expect(twoBytes.value, 32.0);

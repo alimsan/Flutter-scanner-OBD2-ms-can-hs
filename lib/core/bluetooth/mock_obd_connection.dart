@@ -111,6 +111,10 @@ class MockObdConnection implements ObdConnectionInterface {
         cmd == 'ATCAF1' ||
         cmd == 'AT CFC1' ||
         cmd == 'ATCFC1' ||
+        cmd == 'AT AT1' ||
+        cmd == 'ATAT1' ||
+        cmd == 'AT AT2' ||
+        cmd == 'ATAT2' ||
         cmd.startsWith('AT CRA') ||
         cmd.startsWith('ATCRA')) {
       return 'OK\r\r>';
@@ -214,19 +218,19 @@ class MockObdConnection implements ObdConnectionInterface {
       return 'NO DATA\r\r>';
     }
 
-    // Simulasi 4 sensor kecepatan roda ABS (760): FL drop ke 0 km/h sesuai C0031.
+    // Simulasi 4 sensor kecepatan roda ABS (760): FL (22 2B 06) drop ke 0 km/h sesuai C0031.
     if (_txHeader == '760' && _protocol == '6') {
-      if (cmd == '22 2B 07' || cmd == '222B07') {
-        return '${_formatFrame('768 04 62 2B 07 00')}\r\r>';
-      }
       if (cmd == '22 2B 06' || cmd == '222B06') {
-        return '${_formatFrame('768 04 62 2B 06 20')}\r\r>';
+        return '${_formatFrame('768 04 62 2B 06 00')}\r\r>';
       }
-      if (cmd == '22 2B 09' || cmd == '222B09') {
-        return '${_formatFrame('768 04 62 2B 09 20')}\r\r>';
+      if (cmd == '22 2B 07' || cmd == '222B07') {
+        return '${_formatFrame('768 04 62 2B 07 20')}\r\r>';
       }
       if (cmd == '22 2B 08' || cmd == '222B08') {
         return '${_formatFrame('768 04 62 2B 08 20')}\r\r>';
+      }
+      if (cmd == '22 2B 09' || cmd == '222B09') {
+        return '${_formatFrame('768 04 62 2B 09 20')}\r\r>';
       }
     }
 

@@ -45,6 +45,7 @@ class ObdAppController extends ChangeNotifier {
   List<LiveSensorSpec> _liveSpecs = LiveSensorSpec.defaultSpecs();
   final Map<String, LiveSensorReading> _liveReadings = {};
   final Map<String, String> _resolvedLiveCommand = {};
+  final Set<String> _unsupportedLiveIds = {};
   bool _isLivePolling = false;
   LiveSensorFilter _liveFilter = LiveSensorFilter.all;
   PcmResetResult? _lastPcmResetResult;
@@ -172,6 +173,8 @@ class ObdAppController extends ChangeNotifier {
         await _switchTransport(BtClassicService(), isSimulation: false);
       }
       await _connection.connect(device);
+      _unsupportedLiveIds.clear();
+      _resolvedLiveCommand.clear();
       _setBusy(true, 'Menjalankan handshake ELM327 (AT Z ... AT CFC1)...');
       _adapterVersion = await _elmController.initializeAdapter(
         spacesOff: _spacesOff,
@@ -192,6 +195,8 @@ class ObdAppController extends ChangeNotifier {
     try {
       await _switchTransport(MockObdConnection(), isSimulation: true);
       await _connection.connect(MockObdConnection.virtualDevice);
+      _unsupportedLiveIds.clear();
+      _resolvedLiveCommand.clear();
       _adapterVersion = await _elmController.initializeAdapter(
         spacesOff: _spacesOff,
       );
@@ -267,6 +272,7 @@ class ObdAppController extends ChangeNotifier {
     _liveSpecs = LiveSensorSpec.specsForBrand(preset);
     _liveReadings.clear();
     _resolvedLiveCommand.clear();
+    _unsupportedLiveIds.clear();
     notifyListeners();
   }
 
@@ -396,6 +402,7 @@ class ObdAppController extends ChangeNotifier {
     if (idx >= 0) {
       _liveSpecs[idx] = updated;
       _resolvedLiveCommand.remove(updated.id);
+      _unsupportedLiveIds.remove(updated.id);
       _liveReadings.remove(updated.id);
       notifyListeners();
     }
@@ -429,6 +436,7 @@ class ObdAppController extends ChangeNotifier {
     if (_isBusy) return;
 
     _lastError = null;
+    _unsupportedLiveIds.clear();
     if (_activeBus != CanBusType.hsCan) {
       _activeBus = CanBusType.hsCan;
       await _elmController.selectCanBus(CanBusType.hsCan);
@@ -436,7 +444,11 @@ class ObdAppController extends ChangeNotifier {
 
     _setBusy(true, busyMessage);
     try {
-      await _readLiveCycle(overrideSpecs: specs);
+      await _readLiveCycle(
+        overrideSpecs: specs,
+        recordLog: true,
+        includeSlowSensors: true,
+      );
     } catch (e) {
       _lastError = e.toString();
     } finally {
@@ -478,10 +490,21 @@ class ObdAppController extends ChangeNotifier {
         await _elmController.selectCanBus(CanBusType.hsCan);
       }
 
+      // Aktifkan Adaptive Timing Aggressive agar polling realtime lebih responsif.
+      try {
+        await _elmController.sendCommand('AT AT2', recordLog: false);
+      } catch (_) {}
+
+      var cycle = 0;
       while (_isLivePolling && isConnected) {
-        await _readLiveCycle(overrideSpecs: specsProvider());
+        await _readLiveCycle(
+          overrideSpecs: specsProvider(),
+          recordLog: false,
+          includeSlowSensors: cycle % 5 == 0,
+        );
+        cycle++;
         if (!_isLivePolling || !isConnected) break;
-        await Future<void>.delayed(const Duration(milliseconds: 150));
+        await Future<void>.delayed(const Duration(milliseconds: 25));
       }
     } catch (e) {
       _lastError = e.toString();
@@ -490,7 +513,8 @@ class ObdAppController extends ChangeNotifier {
       _isLivePolling = false;
       try {
         if (isConnected) {
-          await _elmController.sendCommand('AT CRA');
+          await _elmController.sendCommand('AT AT1', recordLog: false);
+          await _elmController.sendCommand('AT CRA', recordLog: false);
         }
       } catch (_) {}
       _elmController.resetHeaderCache();
@@ -531,14 +555,25 @@ class ObdAppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _readLiveCycle({List<LiveSensorSpec>? overrideSpecs}) async {
+  Future<void> _readLiveCycle({
+    List<LiveSensorSpec>? overrideSpecs,
+    bool recordLog = true,
+    bool includeSlowSensors = true,
+  }) async {
     final specs = List<LiveSensorSpec>.from(overrideSpecs ?? filteredLiveSpecs);
     // Cache respons dalam satu siklus agar block PID yang sama (misal Toyota 7B0 Mode 21 03)
     // cukup dikirim 1 kali untuk keempat sensor roda.
     final cycleCache = <String, String>{};
+    var updatedAny = false;
 
     for (final spec in specs) {
       if (!isConnected) break;
+      if (_unsupportedLiveIds.contains(spec.id)) continue;
+      if (!includeSlowSensors &&
+          spec.isSlowChanging &&
+          _liveReadings.containsKey(spec.id)) {
+        continue;
+      }
 
       final cachedCmd = _resolvedLiveCommand[spec.id];
       final candidates = cachedCmd != null
@@ -555,10 +590,34 @@ class ObdAppController extends ChangeNotifier {
               rxHeader: spec.rxHeader,
               command: cmd,
               timeout: const Duration(seconds: 3),
+              recordLog: recordLog,
             );
         cycleCache[cacheKey] = raw;
 
-        final parsed = LiveDataParser.parseSensorResponse(spec, cmd, raw);
+        var parsed = LiveDataParser.parseSensorResponse(spec, cmd, raw);
+
+        // Fallback broadcast 7DF untuk OIT 01 5C jika modul selain 7E0 yang menyediakannya.
+        if (!parsed.isSupported &&
+            spec.id == 'oit' &&
+            cmd == '01 5C' &&
+            spec.txHeader.toUpperCase() != '7DF') {
+          final broadcastRaw = await _elmController.readRawPid(
+            txHeader: '7DF',
+            rxHeader: null,
+            command: '01 5C',
+            timeout: const Duration(seconds: 3),
+            recordLog: recordLog,
+          );
+          final broadcastParsed = LiveDataParser.parseSensorResponse(
+            spec,
+            '01 5C',
+            broadcastRaw,
+          );
+          if (broadcastParsed.isSupported) {
+            parsed = broadcastParsed;
+          }
+        }
+
         finalReading = parsed;
         if (parsed.isSupported) {
           _resolvedLiveCommand[spec.id] = cmd;
@@ -568,8 +627,15 @@ class ObdAppController extends ChangeNotifier {
 
       if (finalReading != null) {
         _liveReadings[spec.id] = finalReading;
-        notifyListeners();
+        updatedAny = true;
+        if (!finalReading.isSupported && cachedCmd == null) {
+          _unsupportedLiveIds.add(spec.id);
+        }
       }
+    }
+
+    if (updatedAny) {
+      notifyListeners();
     }
   }
 

@@ -311,87 +311,91 @@ class _WheelSensorCard extends StatelessWidget {
         ? Colors.redAccent
         : (unsupported ? Colors.amber : cs.outlineVariant);
 
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: borderColor, width: hasAnomaly ? 1.8 : 1),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    spec.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+    return RepaintBoundary(
+      child: Card(
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: borderColor, width: hasAnomaly ? 1.8 : 1),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      spec.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
-                ),
-                InkWell(
-                  onTap: onEdit,
-                  borderRadius: BorderRadius.circular(12),
-                  child: const Padding(
-                    padding: EdgeInsets.all(2),
-                    child: Icon(Icons.tune, size: 16),
+                  InkWell(
+                    onTap: onEdit,
+                    borderRadius: BorderRadius.circular(12),
+                    child: const Padding(
+                      padding: EdgeInsets.all(2),
+                      child: Icon(Icons.tune, size: 16),
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const Spacer(),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  reading?.formattedValue ?? '--',
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'monospace',
-                    color: hasAnomaly ? Colors.redAccent : null,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Text(spec.unit, style: theme.textTheme.labelMedium),
-              ],
-            ),
-            const Spacer(),
-            if (hasAnomaly)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.redAccent.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Text(
-                  'Anomali / Drop',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.redAccent,
-                  ),
-                ),
-              )
-            else
-              Text(
-                reading == null
-                    ? 'PID: ${spec.commands.first}'
-                    : (reading!.isSupported
-                        ? 'PID ${reading!.activeCommand}'
-                        : (reading!.note ?? 'Tidak didukung')),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: unsupported ? Colors.amber : cs.onSurfaceVariant,
-                ),
+                ],
               ),
-          ],
+              const Spacer(),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    reading?.formattedValue ?? '--',
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'monospace',
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: hasAnomaly ? Colors.redAccent : null,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(spec.unit, style: theme.textTheme.labelMedium),
+                ],
+              ),
+              const Spacer(),
+              if (hasAnomaly)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.redAccent.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Text(
+                    'Anomali / Drop',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.redAccent,
+                    ),
+                  ),
+                )
+              else
+                Text(
+                  reading == null
+                      ? 'PID: ${spec.commands.first}'
+                      : (reading!.isSupported
+                          ? 'PID ${reading!.activeCommand}'
+                          : (reading!.note ?? 'Tidak didukung')),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: unsupported ? Colors.amber : cs.onSurfaceVariant,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -416,72 +420,75 @@ class _EngineSensorCard extends StatelessWidget {
     final isWarn = reading?.isWarningHigh ?? false;
     final unsupported = reading != null && !reading!.isSupported;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    spec.name,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
+    return RepaintBoundary(
+      child: Card(
+        margin: const EdgeInsets.only(bottom: 8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      spec.name,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
+                    const SizedBox(height: 2),
+                    Text(
+                      reading == null
+                          ? '${spec.txHeader} • PID: ${spec.commands.join(' / ')}'
+                          : (reading!.isSupported
+                              ? '${spec.txHeader} • ${reading!.activeCommand} • Hex: ${reading!.rawHex}'
+                              : '${spec.txHeader} • ${reading!.note ?? 'Tidak didukung ECU'}'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: unsupported ? Colors.amber : cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        reading?.formattedValue ?? '--',
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'monospace',
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: isWarn ? Colors.redAccent : null,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(spec.unit, style: theme.textTheme.labelMedium),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    reading == null
-                        ? '${spec.txHeader} • PID: ${spec.commands.join(' / ')}'
-                        : (reading!.isSupported
-                            ? '${spec.txHeader} • ${reading!.activeCommand} • Hex: ${reading!.rawHex}'
-                            : '${spec.txHeader} • ${reading!.note ?? 'Tidak didukung ECU'}'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: unsupported ? Colors.amber : cs.onSurfaceVariant,
+                  InkWell(
+                    onTap: onEdit,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        'Ubah PID',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: cs.primary,
+                        ),
+                      ),
                     ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      reading?.formattedValue ?? '--',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'monospace',
-                        color: isWarn ? Colors.redAccent : null,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(spec.unit, style: theme.textTheme.labelMedium),
-                  ],
-                ),
-                InkWell(
-                  onTap: onEdit,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      'Ubah PID',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: cs.primary,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

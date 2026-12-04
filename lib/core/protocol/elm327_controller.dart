@@ -108,9 +108,10 @@ class Elm327Controller {
   Future<String> sendCommand(
     String command, {
     Duration timeout = const Duration(seconds: 5),
+    bool recordLog = true,
   }) {
     final nextTask = _commandQueue.then(
-      (_) => _executeCommand(command, timeout: timeout),
+      (_) => _executeCommand(command, timeout: timeout, recordLog: recordLog),
     );
     _commandQueue = nextTask.then((_) {}, onError: (_) {});
     return nextTask;
@@ -119,6 +120,7 @@ class Elm327Controller {
   Future<String> _executeCommand(
     String command, {
     required Duration timeout,
+    required bool recordLog,
   }) async {
     if (_connection.state != ObdConnectionState.connected) {
       throw StateError('Adapter ELM327 belum terhubung.');
@@ -129,28 +131,32 @@ class Elm327Controller {
     final completer = Completer<String>();
     _activeCompleter = completer;
 
-    _appendLog(
-      TerminalLogEntry(
-        timestamp: DateTime.now(),
-        direction: LogDirection.tx,
-        message: cleanCmd,
-      ),
-    );
+    if (recordLog) {
+      _appendLog(
+        TerminalLogEntry(
+          timestamp: DateTime.now(),
+          direction: LogDirection.tx,
+          message: cleanCmd,
+        ),
+      );
+    }
 
     try {
       await _connection.write('$cleanCmd\r');
       final response = await completer.future.timeout(timeout);
-      final loggedResponse = response.isEmpty ? '(kosong)' : response;
-      for (final line in loggedResponse.split(RegExp(r'[\r\n]+'))) {
-        final trimmed = line.trim();
-        if (trimmed.isEmpty) continue;
-        _appendLog(
-          TerminalLogEntry(
-            timestamp: DateTime.now(),
-            direction: LogDirection.rx,
-            message: trimmed,
-          ),
-        );
+      if (recordLog) {
+        final loggedResponse = response.isEmpty ? '(kosong)' : response;
+        for (final line in loggedResponse.split(RegExp(r'[\r\n]+'))) {
+          final trimmed = line.trim();
+          if (trimmed.isEmpty) continue;
+          _appendLog(
+            TerminalLogEntry(
+              timestamp: DateTime.now(),
+              direction: LogDirection.rx,
+              message: trimmed,
+            ),
+          );
+        }
       }
       return response;
     } on TimeoutException {
@@ -196,11 +202,16 @@ class Elm327Controller {
     String? rxHeader,
     required String command,
     Duration timeout = const Duration(seconds: 4),
+    bool recordLog = true,
   }) async {
     final normalizedTx = txHeader.trim().toUpperCase();
     if (normalizedTx != 'AT') {
       if (_activeTxHeader != normalizedTx) {
-        await sendCommand('AT SH $normalizedTx', timeout: timeout);
+        await sendCommand(
+          'AT SH $normalizedTx',
+          timeout: timeout,
+          recordLog: recordLog,
+        );
         _activeTxHeader = normalizedTx;
       }
 
@@ -211,12 +222,13 @@ class Elm327Controller {
         await sendCommand(
           normalizedRx.isEmpty ? 'AT CRA' : 'AT CRA $normalizedRx',
           timeout: timeout,
+          recordLog: recordLog,
         );
         _activeRxFilter = normalizedRx;
       }
     }
 
-    return sendCommand(command, timeout: timeout);
+    return sendCommand(command, timeout: timeout, recordLog: recordLog);
   }
 
   /// Handshake wajib ELM327: AT Z -> AT E0 -> AT L0 -> AT S0/S1 -> AT H1 -> AT CAF1 -> AT CFC1.
